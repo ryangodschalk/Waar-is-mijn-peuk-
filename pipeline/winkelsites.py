@@ -2,7 +2,7 @@
 gebruik: winkelsites.py wensen.json sites.json (vorige uitkomsten blijven 60 dagen geldig)"""
 import sys,json,re,time,html,datetime as dt,urllib.request,urllib.parse,urllib.robotparser,collections
 from concurrent.futures import ThreadPoolExecutor
-UA='tabak-kaart/1.0'; OVERZICHT={'www.cigo.nl':('/winkels/',r'/winkel/[^/]+')}; D=['Mo','Tu','We','Th','Fr','Sa','Su']
+UA='tabak-kaart/1.0'; OVERZICHT={'www.cigo.nl':r'/winkel/[^/]+'}; D=['Mo','Tu','We','Th','Fr','Sa','Su']
 NL=['ma(?:andag)?','di(?:nsdag)?','wo(?:ensdag)?','do(?:nderdag)?','vr(?:ijdag)?','za(?:terdag)?','zo(?:ndag)?']
 DAG=re.compile(r'(?<![a-z])(?:'+'|'.join(f'({d})' for d in NL)+r')(?![a-z])\.?',re.I)
 TIJD=re.compile(r'(?<!\d)([01]?\d|2[0-4])(?:[.:h]([0-5]\d))?\s*(?:uur|u)?\s*(?:-|–|—|tot(?: en met)?|t/m)\s*([01]?\d|2[0-4])(?:[.:h]([0-5]\d))?(?!\d)',re.I)
@@ -87,12 +87,16 @@ def main(wp,sp):
         except Exception: return [(x,'','onbereikbaar') for _,x in L]
         index=[]
         if h in OVERZICHT:
-            try:
-                b=urllib.parse.urljoin(L[0][0],OVERZICHT[h][0])
-                if rb.can_fetch(UA,b):
-                    index=sorted({urllib.parse.urljoin(b,html.unescape(y)) for y in re.findall(r'href=["\']([^"\'#]+)',op(b).read(5000000).decode('utf8','replace')) if re.search(OVERZICHT[h][1],y)})[:300]
-                    print(h,'winkelpagina\'s',len(index))
-            except Exception as e: print(h,'overzicht mislukt',type(e).__name__)
+            todo=[urllib.parse.urljoin(L[0][0],q) for q in('/sitemap_index.xml','/sitemap.xml','/wp-sitemap.xml')]; gezien=set()
+            while todo and len(gezien)<12:
+                v=todo.pop(0)
+                if v in gezien or not rb.can_fetch(UA,v): continue
+                gezien.add(v)
+                try: loc=re.findall(r'<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)',op(v).read(5000000).decode('utf8','replace'))
+                except Exception: continue
+                index+=[q for q in loc if re.search(OVERZICHT[h],q) and not q.endswith('.xml') and q not in index]
+                todo=[q for q in loc if q.endswith('.xml') and re.search('winkel|store|page',q)]+todo
+            index=index[:300]; print(h,'winkelpaginas',len(index),[q.rsplit('/',1)[-1] for q in gezien])
             for v in index:
                 try:
                     if rb.can_fetch(UA,v): time.sleep(1); cache[v]=op(v).read(3000000).decode('utf8','replace')
