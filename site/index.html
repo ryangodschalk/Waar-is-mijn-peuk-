@@ -14,7 +14,7 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Hanken Grotesk",system-ui,sans-serif;display:grid;grid-template:auto minmax(0,1fr)/minmax(340px,420px) minmax(0,1fr);overflow:hidden}
 header{grid-column:1/-1;background:var(--pack);color:#fff;padding:10px 16px 12px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
 h1{font-size:20px;line-height:1.1;margin:0;font-weight:700}
-form{flex:1 1 260px;position:relative;max-width:560px}
+#zoek{flex:1 1 260px;position:relative;max-width:560px}
 input{width:100%;height:44px;border:0;border-radius:6px;padding:0 44px 0 14px;font:inherit;background:#fff;color:#1d1a12}
 input::placeholder{color:#6d6654}
 #wis{position:absolute;right:0;top:0;width:44px;height:44px;border:0;background:none;color:#1d1a12;font-size:22px;cursor:pointer}
@@ -24,6 +24,9 @@ input::placeholder{color:#6d6654}
 #chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:0 1 auto}
 #chips button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #ffffff80;background:none;color:#fff;font:500 15px/1 inherit;font-family:inherit;cursor:pointer}
 #chips button[aria-pressed=true]{background:#fff;color:#1d1a12;border-color:#fff}
+#om{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}#om .rijtje,#om-form{display:flex;gap:8px;flex-wrap:wrap}
+#om button,#om select,#om input{width:auto;min-height:44px;border-radius:6px;border:1px solid #ffffff80;background:none;color:#fff;font:500 16px/1 inherit;font-family:inherit;padding:0 12px;cursor:pointer}#om select,#om input,#om-form button{background:#fff;color:#1d1a12;border-color:#fff;color-scheme:light}#om p{margin:0}
+#meld{border-top:1px solid var(--line);margin-top:14px;padding-top:8px}#meld-keuze .knop{display:flex;width:100%;margin-right:0;text-align:left}#meld label{display:block;font-size:14px;color:var(--soft)}#meld textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 :focus-visible{outline:3px solid var(--hit);outline-offset:1px}
 #kaart{grid-area:2/2;background:var(--water);z-index:0;height:100%}
 aside{grid-area:2/1;display:flex;flex-direction:column;border-right:1px solid var(--line);overflow:hidden}
@@ -48,13 +51,14 @@ aside{grid-area:2/1;display:flex;flex-direction:column;border-right:1px solid va
 .leaflet-bar a{width:44px!important;height:44px!important;line-height:44px!important;background:var(--bg);color:var(--ink);border-color:var(--line)}
 .leaflet-control-attribution{background:light-dark(#ffffffcc,#1b1912cc)!important;color:var(--soft);font-size:11px}.leaflet-control-attribution a{color:inherit}
 [hidden]{display:none!important}
-@media(max-width:719px){body{grid-template:auto minmax(0,46fr) minmax(0,54fr)/minmax(0,1fr)}#kaart{grid-area:2/1}aside{grid-area:3/1;border:0}header{padding:8px 12px 10px}h1{flex:1 0 100%;font-size:18px}#chips{flex:1 0 100%}form{max-width:none}}
+@media(max-width:719px){body{grid-template:auto minmax(0,46fr) minmax(0,54fr)/minmax(0,1fr)}#kaart{grid-area:2/1}aside{grid-area:3/1;border:0}header{padding:8px 12px 10px}h1{flex:1 0 100%;font-size:18px}#chips{flex:1 0 100%}#zoek{max-width:none}}
 </style></head><body>
 <header><h1>Sigaretten in de buurt</h1>
 <form id="zoek" role="search"><input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Plaats of postcode" aria-label="Zoek op plaats of postcode"><button id="wis" type="button" aria-label="Wissen" hidden>×</button><ul id="sug" hidden></ul></form>
-<div id="chips" role="group" aria-label="Filters"><button id="hier" hidden>Mijn locatie</button><button id="f-open" aria-pressed="false">Nu open</button><button id="f-t" aria-pressed="true">Tabakszaak</button><button id="f-g" aria-pressed="true">Gemakszaak</button><button id="f-f" aria-pressed="true">Tankstation</button></div></header>
+<div id="chips" role="group" aria-label="Filters"><button id="hier" hidden>Mijn locatie</button><button id="f-open" aria-pressed="false">Nu open</button><button id="f-om" aria-pressed="false" aria-expanded="false" aria-controls="om">Open om…</button><button id="f-t" aria-pressed="true">Tabakszaak</button><button id="f-g" aria-pressed="true">Gemakszaak</button><button id="f-f" aria-pressed="true">Tankstation</button></div>
+<div id="om" hidden><div class="rijtje"><button type="button" id="om-avond">Vanavond 22:00</button><button type="button" id="om-ochtend">Morgen 08:00</button><button type="button" id="om-uit" hidden>Uitzetten</button></div><form id="om-form"><select id="om-dag" aria-label="Dag"></select><input id="om-tijd" type="time" value="20:00" aria-label="Tijd" required><button>Toon</button></form><p id="om-fout" role="alert" hidden>Dit tijdstip is al voorbij.</p></div></header>
 <div id="kaart" aria-label="Kaart met verkooppunten"></div>
 <aside><p id="kop" aria-live="polite">Verkooppunten laden…</p><p id="feest" hidden></p><p id="locmeld" role="status" hidden></p><div id="lijst"></div><div id="info" hidden></div>
-<details id="over"><summary>Over deze gegevens</summary><p id="dekking"></p><p>Er is geen openbare lijst van alle tabaksverkopers. Tabakszaken verkopen vrijwel zeker sigaretten. Bij gemakszaken en tankstations is dat meestal zo, maar niet per winkel bevestigd. Supermarkten staan er niet in: die mogen sinds 1 juli 2024 geen tabak meer verkopen. Onbemande pompen zijn weggelaten.</p><p id="locuitleg" hidden>Je locatie blijft op je telefoon en wordt niet opgeslagen of verstuurd.</p><p>Verkoop alleen vanaf 18 jaar.</p><p>Bronnen: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bijdragers</a> (ODbL), <a href="https://www.alltheplaces.xyz/">All the Places</a> (CC0) en <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a>.</p></details></aside>
+<details id="over"><summary>Over deze gegevens</summary><p id="dekking"></p><p>Er is geen openbare lijst van alle tabaksverkopers. Tabakszaken verkopen vrijwel zeker sigaretten. Bij gemakszaken en tankstations is dat meestal zo, maar niet per winkel bevestigd. Supermarkten staan er niet in: die mogen sinds 1 juli 2024 geen tabak meer verkopen. Onbemande pompen zijn weggelaten.</p><p id="verborgen" hidden><span id="verborgen-n"></span> <button class="knop licht" id="verborgen-knop">Toon ze weer</button></p><p id="locuitleg" hidden>Je locatie blijft op je telefoon en wordt niet opgeslagen of verstuurd.</p><p>Verkoop alleen vanaf 18 jaar.</p><p>Bronnen: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bijdragers</a> (ODbL), <a href="https://www.alltheplaces.xyz/">All the Places</a> (CC0) en <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a>.</p></details></aside>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="app.js"></script></body></html>

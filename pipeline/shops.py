@@ -131,6 +131,25 @@ def ketens(A,path,n):
         w=[a for a in A if a['k']!='f' and re.match(b,a['n'],re.I) and not a.get('kt') and not a.get('o')]
         n['niet op lijst '+b]=len(w); A=[a for a in A if not any(a is x for x in w)]
     return A
+def feestdagen():
+    """officiële feestdagen in het komende jaar, waarop openingstijden kunnen afwijken"""
+    nu=dt.date.today(); r=[]
+    for y in(nu.year,nu.year+1):
+        a,b,c=y%19,y//100,y%100; h=(19*a+b-b//4-((b-(b+8)//25+1)//3)+15)%30; l=(32+2*(b%4)+2*(c//4)-h-c%4)%7; m=(a+11*h+22*l)//451; q=h+l-7*m+114
+        p=dt.date(y,q//31,q%31+1); k=dt.date(y,4,27); k-=dt.timedelta(k.weekday()==6)
+        r+=[dt.date(y,1,1),k,dt.date(y,12,25),dt.date(y,12,26)]+[p+dt.timedelta(n) for n in(0,1,39,49,50)]
+    return [d for d in r if nu<=d<=nu+dt.timedelta(366)]
+def feest(h):
+    """tijden op feestdagen, alleen als de opgave daar zelf iets over zegt"""
+    from opening_hours import OpeningHours
+    out={}
+    for d in feestdagen():
+        if not re.search(r'\bPH\b|\b'+d.strftime('%b')+r' 0?'+str(d.day)+r'\b',h) or re.search(r'PH[^;]*"',h): continue
+        a=dt.datetime(d.year,d.month,d.day); e=a+dt.timedelta(days=1)
+        try: I=list(OpeningHours(h,country='NL').intervals(a,e))
+        except Exception: return {}
+        out[d.isoformat()]=[[int((b-a).total_seconds()//60),int((min(c or e,e)-a).total_seconds()//60)] for b,c,s,*_ in I if 'open' in str(s).lower()]
+    return out
 def sleutel(d): return d['w']+' | '+d['s']
 def main(pl,out,op=None,kp=None,sp=None,wp=None):
     A=overture(pl); n=C()
@@ -161,7 +180,7 @@ def main(pl,out,op=None,kp=None,sp=None,wp=None):
             if d['h'] not in W:
                 v=week(d['h'])
                 if v is None: W[d['h']]=''; n['onleesbaar']+=1
-                else: weeks.append([d['h'],v]); W[d['h']]=len(weeks)-1
+                else: weeks.append([d['h'],v,feest(d['h'])]); n['roosters met feestdagen']+=bool(weeks[-1][2]); W[d['h']]=len(weeks)-1
             w=W[d['h']]
         if d.get('pomp') and w!='' and all(x==[[0,1440]] for x in weeks[w][1]): w=''; d['pomp']=2; n['alleen pomp 24/7']+=1
         n[d['k']]+=1; n[d['k']+' met tijden']+=w!=''
