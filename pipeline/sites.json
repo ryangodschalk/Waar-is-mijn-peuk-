@@ -1,10 +1,22 @@
 {
+"http://Www.hoekstrakollum.nl/ | Voorstraat 93": {
+"h": "Mo 13:00-18:00; Tu-Fr 08:30-12:00,13:00-18:00; Sa 08:30-17:00",
+"op": "2026-12-28"
+},
 "http://boekhandelkoningshoek.nl/ | Koningshoek 92343": {
 "h": "Mo 10:00-17:30; Tu-Fr 09:00-17:30; Sa 09:00-17:00; Su 12:00-17:00",
 "op": "2026-12-28"
 },
+"http://www.anniescadeaushop.nl/ | Kesterenlaan 158": {
+"h": "Tu-Fr 08:30-17:30; Sa 08:00-12:00",
+"op": "2026-12-28"
+},
 "http://www.bedrukservice.nl/ | Westerwater 16": {
 "h": "Mo 12:00-17:30; Tu-Th 08:30-17:30; Fr 08:30-18:00; Sa 08:30-17:00",
+"op": "2026-12-28"
+},
+"http://www.dgvanvreumingen.nl/ | Wijdstraat 20": {
+"h": "Mo 10:00-18:00; Tu-We 09:00-18:00; Th 09:00-21:00; Fr-Sa 09:00-18:00; Su 12:00-17:00",
 "op": "2026-12-28"
 },
 "http://www.esch.amsterdam/ | Jodenbreestraat 18": {
@@ -19,12 +31,32 @@
 "h": "Mo 13:00-17:30; Tu-Th 09:00-17:30; Fr 09:00-20:00; Sa 09:00-17:00",
 "op": "2026-12-28"
 },
+"http://www.lcdh-amsterdam.com | Van Baerlestraat 27, 4": {
+"h": "Mo-Sa 10:00-18:00; Su 11:00-18:00",
+"op": "2026-12-28"
+},
 "http://www.pasfotocentrale.nl/ | DORPSSTRAAT 397": {
 "h": "Tu-Fr 10:30-17:30; Sa 10:00-16:00",
 "op": "2026-12-28"
 },
+"http://www.rookwinkel.nl/ | Korte Brugstraat 12": {
+"h": "Mo 12:00-18:00; Tu-Th 10:00-18:00; Sa 10:00-18:00; Su 12:00-18:00",
+"op": "2026-12-28"
+},
+"http://www.tabakkeukens.nl/ | Houtlaan 11": {
+"h": "Tu-Fr 09:30-17:30; Sa 09:30-17:00",
+"op": "2026-12-28"
+},
+"http://www.tabakspeciaalzaakdeoudemarkt.nl/ | Haverstraatpassage 92": {
+"h": "Mo 13:00-18:15; Tu-We 10:00-18:15; Th 10:00-20:00; Fr 10:00-18:15; Sa 10:00-17:00; Su 12:00-17:00",
+"op": "2026-12-28"
+},
 "http://www.vanappeldoornbemmel.nl/ | Dorpsstraat 45": {
 "h": "Mo 13:00-17:30; Tu-Fr 09:00-17:30; Sa 09:00-17:00",
+"op": "2026-12-28"
+},
+"http://www.vanrenssen.com | Vrouwjuttenland 15": {
+"h": "Mo-Fr 08:30-18:00; Sa 08:30-17:00",
 "op": "2026-12-28"
 },
 "http://www.wijnhandeldesmorre.nl/ | BURGEMEESTER WALLERSTRAAT 119": {
@@ -33,6 +65,34 @@
 },
 "https://cigodebets.nl | De Marke 37": {
 "h": "Mo 10:00-18:00; Tu-Fr 09:00-18:00; Sa 09:00-17:00",
+"op": "2026-12-28"
+},
+"https://hansvanwervencigars.nl/ | Marktplein 28": {
+"h": "Tu-We 10:00-18:00; Th 10:00-21:00; Fr 10:00-18:00; Sa 10:00-17:30",
+"op": "2026-12-28"
+},
+"https://mijdrechtdorp.nl/winkel/tabakshuis-mijdrecht/ | De Passage 28": {
+"h": "Mo-Fr 09:00-20:00; Sa 10:00-20:00; Su 12:00-18:00",
+"op": "2026-12-28"
+},
+"https://readshopijsselstein.nl/ | Benschopperstraat 6": {
+"h": "Mo 09:00-18:00; Tu-Th 08:00-18:00,08:00-19:00; Sa 08:00-17:00",
+"op": "2026-12-28"
+},
+"https://readshopzelhem.nl/ | Magnoliaweg 1B": {
+"h": "Mo-We 09:00-18:00; Th 09:00-17:00; Sa 09:00-17:00",
+"op": "2026-12-28"
+},
+"https://tobacconisteibergen.nl/ | J.W. Hagemanstraat 26A": {
+"h": "Mo-Sa 09:00-17:30",
+"op": "2026-12-28"
+},
+"https://unoroken.nl/tabakspeciaalzaak-uno/ | Heuvelring 228": {
+"h": "Mo-Sa 10:00-18:00; Su 12:00-17:00",
+"op": "2026-12-28"
+},
+"https://unoroken.nl/uno-tilburg-centrum/ | Willem II-straat 92": {
+"h": "Mo-Fr 10:00-18:00; Sa 10:00-17:00",
 "op": "2026-12-28"
 },
 "https://vanvuureretail.nl/tabakszaak-van-vuure-houtstraat-haarlem/ | Grote Houtstraat 183": {
@@ -47,8 +107,88 @@
 "h": "Mo-Fr 08:00-18:00; Sa 08:00-16:00",
 "op": "2026-12-28"
 },
+"https://www.cigo.nl/winkel/cigo-assendelft/ | Kaaikhof 28a": {
+"h": "Mo-Fr 10:00-18:00; Sa 09:00-17:30",
+"op": "2026-12-28"
+},
+"https://www.cigo.nl/winkel/cigo-brabantplein | Brabantplein 28": {
+"h": "Mo-Sa 09:00-18:00",
+"op": "2026-12-28"
+},
+"https://www.cigo.nl/winkel/cigo-de-drait/ | Eems 8": {
+"h": "Mo 12:00-18:00; Tu-Fr 09:00-18:00; Sa 09:00-17:00",
+"op": "2026-12-28"
+},
+"https://www.cigo.nl/winkel/cigo-delfzijl/ | Schoolstraat 6": {
+"h": "Mo 10:00-18:00; Tu-Fr 09:00-18:00; Sa 09:00-17:00",
+"op": "2026-12-28"
+},
+"https://www.cigo.nl/winkel/cigo-geldermalsen/ | Rijksstraatweg 30": {
+"h": "Mo 12:00-17:00; Tu-Fr 09:00-18:00; Sa 09:00-17:00",
+"op": "2026-12-28"
+},
+"https://www.cigo.nl/winkel/cigo-gelukszaak-bekker/ | Deutzstraat 33": {
+"h": "Mo-We 08:30-18:00; Th 08:30-21:00; Fr-Sa 08:30-18:00",
+"op": "2026-12-28"
+},
+"https://www.cigo.nl/winkel/cigo-groenland/ | Makado Centrum 104": {
+"h": "Mo-Th 09:00-18:00; Fr 09:00-20:00; Sa 09:00-17:00; Su 11:00-15:00,12:00-17:00",
+"op": "2026-12-28"
+},
+"https://www.cigo.nl/winkel/cigo-maarssenbroek/ | Zwanenkamp 300": {
+"h": "Mo-Fr 08:30-18:00; Sa 08:30-17:00",
+"op": "2026-12-28"
+},
+"https://www.cigo.nl/winkel/cigo-moerwijk/ | Moerwijk 46": {
+"h": "Mo 11:00-18:00; Tu-Fr 09:00-18:00; Sa 09:00-17:00",
+"op": "2026-12-28"
+},
+"https://www.cigo.nl/winkel/cigo-overdiep/ | Overdiep 4": {
+"h": "Mo-Th 08:30-18:00; Fr 08:30-19:00; Sa 08:30-18:00",
+"op": "2026-12-28"
+},
+"https://www.cigo.nl/winkel/cigo-paperpoint/ | Sint Servatiusstraat 52a": {
+"h": "Mo-Fr 09:00-18:00; Sa 09:00-17:00",
+"op": "2026-12-28"
+},
+"https://www.cigo.nl/winkel/cigo-timmy/ | Rijksstraatweg 108": {
+"h": "Mo-Fr 08:00-17:30; Sa 08:00-17:00",
+"op": "2026-12-28"
+},
+"https://www.cigo.nl/winkel/cigo-veendam/ | Veenlustplein 13": {
+"h": "Mo 13:00-17:30; Tu-We 09:30-17:30; Th 09:30-20:00; Fr 09:30-17:30; Sa 09:30-17:00",
+"op": "2026-12-28"
+},
+"https://www.jumbokoornneef.nl/vestigingen/jumbo-koornneef-foodmarkt-leidschendam | Liguster 2A": {
+"h": "Mo-Sa 07:00-22:00; Su 08:00-21:00",
+"op": "2026-12-28"
+},
 "https://www.lcdh-almere.nl/ | Brouwerstraat 2": {
 "h": "Mo 13:00-18:00; Tu-Fr 10:00-18:00; Sa 10:00-17:00",
+"op": "2026-12-28"
+},
+"https://www.primera.nl/primera-de-banne | Bezaanjachtplein 271": {
+"h": "Mo-Fr 09:00-18:00; Sa 08:30-17:30; Su 12:00-17:00",
+"op": "2026-12-28"
+},
+"https://www.primera.nl/primera-plein-13 | Plein 13 103": {
+"h": "Mo-Sa 09:00-19:30; Su 10:00-18:00",
+"op": "2026-12-28"
+},
+"https://www.primera.nl/primera-raadhuisplein | Raadhuisplein 9": {
+"h": "Mo-Sa 08:30-18:00",
+"op": "2026-12-28"
+},
+"https://www.primera.nl/primera-t-kalf | Drielse Wetering 55": {
+"h": "Mo 10:00-18:00; Tu-Fr 09:00-18:00; Sa 09:00-17:00",
+"op": "2026-12-28"
+},
+"https://www.primera.nl/primera-van-den-berg-l | Mr. P.J. Troelstraweg 15": {
+"h": "Mo-Fr 08:00-18:00; Sa 08:00-17:00",
+"op": "2026-12-28"
+},
+"https://www.readshopheino.nl/ | MARKTSTRAAT 10": {
+"h": "Mo 09:00-17:30; Tu-Fr 08:30-17:30; Sa 08:30-16:30",
 "op": "2026-12-28"
 },
 "https://www.rokado.nl/ | Mondriaanplein 26": {
@@ -59,12 +199,24 @@
 "h": "Mo-We 08:00-20:00; Th-Sa 08:00-22:00; Su 08:00-20:00",
 "op": "2026-12-28"
 },
+"https://www.tabakspeciaalzaakgroningen.nl | Akerkhof 9": {
+"h": "Mo-Sa 08:30-21:00; Su 12:00-21:00",
+"op": "2026-12-28"
+},
 "https://www.the-smokery.com/ | Boschdijk 233": {
 "h": "Tu-Th 11:00-18:00; Fr 11:00-20:00; Sa 11:00-17:00",
 "op": "2026-12-28"
 },
+"https://www.vanlookeren.com | Gelderlandplein 143": {
+"h": "Mo 12:00-18:00; Tu-Sa 09:30-18:00; Su 12:00-17:00",
+"op": "2026-12-28"
+},
 "https://www.volado.nl/winkels/volado-zaandam-de-jager/ | Gedempte Gracht 76": {
 "h": "Mo 12:00-17:30; Tu-Fr 09:00-17:30; Sa 09:00-17:00",
+"op": "2026-12-28"
+},
+"https://www.winkelcentrum-walburg.nl/winkels/tabacandgifts/ | Hof van Holland 54": {
+"h": "Mo 11:00-17:30; Tu-We 09:00-17:30; Th 09:00-20:00; Fr 09:00-17:30; Sa 09:00-17:00",
 "op": "2026-12-28"
 }
 }
