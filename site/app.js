@@ -1,6 +1,8 @@
 {
 const $=i=>document.getElementById(i), DAG=['maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag','zondag'];
-const SOORT={t:'Tabakszaak',g:'Gemakszaak of boekhandel',f:'Tankstation'};
+// adres en openbare sleutel van de opslag voor toegevoegde winkels; leeg = alleen op de eigen telefoon bewaren
+const OPSLAG={url:'',key:''};
+const SOORT={a:'Toegevoegd door een bezoeker',t:'Tabakszaak',g:'Gemakszaak of boekhandel',f:'Tankstation'};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uur=m=>{m%=1440;return String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
 const load=async f=>{const r=await fetch('data/'+f);if(!r.ok)throw Error(f);return r.json()};
@@ -50,7 +52,7 @@ const raakt=(b,v)=>b[0]<v[2]&&b[2]>v[0]&&b[1]<v[3]&&b[3]>v[1];
 
 let moment=null,meldingen={},ik=null,basis=null,plaatsen=[],pc4=[],winkels=[],zicht=[],gekozen=null,midden=null,nu=nuNL(),wegIx=new Set();
 const bundels=new Map(),bundel=f=>{if(!bundels.has(f))bundels.set(f,load(f).catch(e=>{bundels.delete(f);throw e}));return bundels.get(f)};
-const wegen=new Map(),aan={open:false,t:true,g:true,f:true};
+const wegen=new Map(),aan={open:false,t:true,g:true,f:true,a:true};
 try{const v=JSON.parse(localStorage.getItem('cig-filters'));if(v)for(const k in aan)if(typeof v[k]==='boolean')aan[k]=v[k]}catch{}
 
 const kaart=L.map('kaart',{center:[52.2,5.3],zoom:8,minZoom:7,maxZoom:18,maxBounds:[[50.2,2.2],[54.1,8.2]],zoomControl:false,attributionControl:false});
@@ -133,15 +135,17 @@ function lijst(){
   $('lijst').innerHTML=r.map(w=>`<button class="rij" data-i="${w.i}"><b>${esc(w.n)}</b><span>${midden?km(w.d):''}</span><span>${esc([w.s,w.c].filter(Boolean).join(', ')||SOORT[w.k])}</span><span></span><span class="st ${w.st.s===1?'open':''}">${w.st.t}</span></button>`).join('');
 }
 function toon(w,vlieg){
-  gekozen=w;$('info').hidden=!w;$('lijst').hidden=$('kop').hidden=$('over').hidden=!!w;punten.teken();if(!w)return;
-  const plek=[w.s,w.c].filter(Boolean).join(', '),zeker=w.k==='t'||w.z===2?'Verkoopt tabak':w.z===1?'Verkoopt meestal tabak':'Verkoopt mogelijk tabak, bel voor de zekerheid';
+  if(!$('nieuw').hidden){$('nieuw').hidden=$('kruis').hidden=true}
+  $('toevoegen').hidden=!!w;gekozen=w;$('info').hidden=!w;$('lijst').hidden=$('kop').hidden=$('over').hidden=!!w;punten.teken();if(!w)return;
+  const plek=[w.s,w.c].filter(Boolean).join(', '),zeker=w.k==='a'?(w.zelf?'Alleen jij ziet deze plek. Volgens jou verkopen ze hier tabak':'Volgens een bezoeker verkopen ze hier tabak'):w.k==='t'||w.z===2?'Verkoopt tabak':w.z===1?'Verkoopt meestal tabak':'Verkoopt mogelijk tabak, bel voor de zekerheid';
   const tijd=w.w?`<table>${w.w.map((r,i)=>`<tr${i===nu.day?' class="nu"':''}><td>${DAG[i]}</td><td>${r.length?r.map(x=>x[0]===0&&x[1]>=1440?'hele dag':uur(x[0])+' – '+uur(x[1])).join('<br>'):'gesloten'}</td></tr>`).join('')}</table>`:'<p>Van deze winkel zijn geen openingstijden bekend.</p>';
   const tel=String(w.p).split(/[;,]/)[0].replace(/[^+\d]/g,'');
   $('info').innerHTML=`<button class="knop licht" id="terug">Terug naar de lijst</button><h2>${esc(w.n)}</h2><p>${esc(plek||'Adres onbekend')}</p><p class="${w.st.s===1?'open':''}">${moment?wanneer()[0].toUpperCase()+wanneer().slice(1)+': ':''}${w.st.t}</p><p class="klein">${SOORT[w.k]}. ${zeker}.</p>
   <a class="knop" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${w.la},${w.lo}">Route in Apple Kaarten</a><a class="knop licht" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([w.n,plek].filter(Boolean).join(', ')||w.la+','+w.lo)}">${w.w?'Google Maps':'Tijden op Google Maps'}</a>
   ${tijd}${feestregels(w)}${w.wis?`<p class="klein">Niet elke week gelijk. Volledige opgave: ${esc(w.wis)}</p>`:''}${w.pomp===1&&w.w?'<p class="klein">Dit zijn de tijden van het tankstation. De winkel kan eerder dichtgaan.</p>':''}${tel?`<p>Telefoon: <a href="tel:${tel}" style="color:inherit">${esc(tel)}</a></p>`:''}
   <p class="klein">${w.keten?(String(w.keten).startsWith('https://')?`<a target="_blank" rel="noopener" href="${esc(w.keten)}">${w.eigen?'Tijden van de site van de winkel':'Tijden van de winkelketen zelf'}</a>. `:'Tijden van de winkelketen zelf. '):''}${w.w&&w.dt?'Tijden gecontroleerd op '+esc(w.dt)+'. ':''}${w.o?`<a target="_blank" rel="noopener" href="https://www.openstreetmap.org/${{n:'node',w:'way',r:'relation'}[w.o[0]]}/${w.o.slice(1)}">Bekijk op OpenStreetMap</a>`:''}</p>`;
-  $('info').insertAdjacentHTML('beforeend',meldblok(w));meldknoppen(w);
+  if(w.zelf){$('info').insertAdjacentHTML('beforeend','<button class="knop licht" id="zelf-weg">Verwijder deze plek</button>');$('zelf-weg').onclick=()=>{eigen=eigen.filter(e=>e.id!==w.id);bewaarEigen();toon(null);voegSamen()}}
+  else{$('info').insertAdjacentHTML('beforeend',meldblok(w));meldknoppen(w)}
   $('info').scrollTop=0;$('terug').onclick=()=>toon(null);
   if(vlieg)kaart.setView([w.la,w.lo],Math.max(15,kaart.getZoom()));
 }
@@ -164,6 +168,49 @@ function feestregels(w){
   for(let i=0;i<14;i++){const q=plus(e,i),f=feestdag(q);if(!f)continue;const x=w.fe&&w.fe[iso(q)];if(x||dicht5mei(q))r.push(`${f} (${q.d}-${q.m}): ${x?rtekst(x):'tijden niet bekend, bel of kijk op de site'}`)}
   return r.length?`<p><b>Feestdagen</b><br>${r.map(esc).join('<br>')}</p>`:'';
 }
+// ---- winkel toevoegen ----
+let basisWinkels=[],eigen=[],gedeeld=[];
+try{const v=JSON.parse(localStorage.getItem('cig-eigen'));if(Array.isArray(v))eigen=v.filter(goedeplek)}catch{}
+function goedeweek(w){return w===null||Array.isArray(w)&&w.length===7&&w.every(r=>Array.isArray(r)&&r.every(x=>Array.isArray(x)&&x.length===2&&x.every(Number.isFinite)))}
+function goedeplek(e){return e&&typeof e.n==='string'&&typeof e.s==='string'&&Number.isFinite(e.la)&&Number.isFinite(e.lo)&&goedeweek(e.w)}
+function bewaarEigen(){try{localStorage.setItem('cig-eigen',JSON.stringify(eigen));return true}catch{return false}}
+function voegSamen(){
+  const plek=(e,zelf)=>({n:e.n,k:'a',z:1,la:e.la,lo:e.lo,s:e.s,c:'',p:'',w:e.w,dt:'',o:'',id:e.id,zelf});
+  const dubbel=g=>eigen.some(e=>afstand([e.la,e.lo],[g.la,g.lo])<.05&&e.n.toLowerCase()===g.n.toLowerCase());
+  winkels=[...basisWinkels,...eigen.map(e=>plek(e,true)),...gedeeld.filter(g=>!dubbel(g)).map(g=>plek(g,false))];
+  winkels.forEach((w,i)=>w.i=i);$('f-a').hidden=winkels.length===basisWinkels.length;filter();
+}
+async function haalGedeeld(){
+  if(!OPSLAG.url)return;
+  try{const r=await fetch(`${OPSLAG.url}/rest/v1/toegevoegd?select=id,naam,adres,lat,lon,week&limit=5000`,{headers:{apikey:OPSLAG.key}});if(!r.ok)return;
+    gedeeld=(await r.json()).map(x=>({id:x.id,n:x.naam,s:x.adres,la:x.lat,lo:x.lon,w:x.week})).filter(goedeplek);voegSamen()}catch{}
+}
+function nieuwOpen(o){toon(null);$('nieuw').hidden=$('kruis').hidden=!o;$('lijst').hidden=$('kop').hidden=$('over').hidden=$('toevoegen').hidden=o;$('nieuw-fout').textContent='';if(o){$('nieuw').scrollTop=0;if(kaart.getZoom()<16)kaart.setZoom(16)}}
+$('toevoegen').onclick=()=>{$('nieuw-form').reset();$('nieuw-klaar').hidden=true;$('nieuw-form').hidden=false;nieuwOpen(true)};
+$('nieuw-terug').onclick=()=>nieuwOpen(false);
+$('n-tijd').onchange=()=>{$('n-tijden').hidden=!$('n-tijd').checked};
+$('nieuw-form').onsubmit=async ev=>{
+  ev.preventDefault();const fout=t=>{$('nieuw-fout').textContent=t},c=kaart.getCenter(),n=$('n-naam').value.trim(),s=$('n-adres').value.trim();
+  if(n.length<2)return fout('Vul de naam van de winkel in.');
+  if(/https?:|www\./i.test(n+' '+s))return fout('Een link kan hier niet.');
+  if(c.lat<50.7||c.lat>53.6||c.lng<3.3||c.lng>7.3)return fout('Zet het kruis op een plek in Nederland.');
+  if(kaart.getZoom()<15)return fout('Zoom verder in, zodat het kruis precies op de winkel staat.');
+  let w=null;
+  if($('n-tijd').checked){
+    const lees=d=>{const a=$('n-'+d+'-van').value,b=$('n-'+d+'-tot').value;if(!a&&!b)return [];if(!a||!b)return null;const m=t=>t.slice(0,2)*60+ +t.slice(3,5);return [m(a),m(b)]};
+    const v=['week','za','zo'].map(lees);if(v.includes(null))return fout('Vul bij elke dag allebei de tijden in, of laat ze allebei leeg.');
+    if(v.every(x=>!x.length))return fout('Vul minstens één dag in, of zet de openingstijden uit.');
+    w=[0,0,0,0,0,1,2].map(i=>v[i]);const uit=w.map(()=>[]);
+    // na middernacht open: de rest hoort bij de volgende dag
+    w.forEach((x,i)=>{if(!x.length)return;if(x[1]>x[0])uit[i].push([x[0],x[1]]);else{uit[i].push([x[0],1440]);if(x[1])uit[(i+1)%7].unshift([0,x[1]])}});w=uit;
+  }
+  const e={id:'z'+Date.now(),n,s,la:+c.lat.toFixed(5),lo:+c.lng.toFixed(5),w};
+  if(winkels.some(x=>x.n.toLowerCase()===n.toLowerCase()&&afstand([x.la,x.lo],[e.la,e.lo])<.05))return fout('Deze winkel staat al op de kaart.');
+  fout('');$('n-stuur').disabled=true;eigen.push(e);const lokaal=bewaarEigen();let gestuurd=false;
+  if(OPSLAG.url)try{const r=await fetch(`${OPSLAG.url}/rest/v1/rpc/voeg_toe`,{method:'POST',headers:{apikey:OPSLAG.key,'content-type':'application/json'},body:JSON.stringify({p_naam:n,p_adres:s,p_lat:e.la,p_lon:e.lo,p_week:w})});gestuurd=r.ok}catch{}
+  $('n-stuur').disabled=false;aan.a=true;voegSamen();$('nieuw-form').hidden=true;$('nieuw-klaar').hidden=false;$('kruis').hidden=true;
+  $('nieuw-klaar').textContent=`${n} staat ${lokaal?'op jouw kaart':'op je kaart tot je de app sluit'}. `+(gestuurd?'Na controle ziet iedereen deze plek.':OPSLAG.url?'Insturen lukte niet, dus alleen jij ziet deze plek. Probeer het later opnieuw.':'Alleen jij ziet deze plek.');
+};
 // ---- klopt niet ----
 const RED={tijd:'De openingstijden kloppen niet',weg:'Deze winkel is dicht of bestaat niet meer',geen:'Hier verkopen ze geen tabak'};
 try{const v=JSON.parse(localStorage.getItem('cig-meldingen'));if(v&&typeof v==='object')meldingen=v}catch{}
@@ -221,7 +268,7 @@ document.addEventListener('pointerdown',e=>{if(!$('zoek').contains(e.target))$('
 for(const k in aan)$('f-'+k).onclick=()=>{if(k==='open'&&moment){moment=null;aan.open=true}else aan[k]=!aan[k];$('om').hidden=true;try{localStorage.setItem('cig-filters',JSON.stringify(aan))}catch{}toon(null);filter()};
 $('lijst').onclick=e=>{const b=e.target.closest('.rij');if(b)toon(winkels[b.dataset.i],true)};
 kaart.on('moveend',()=>lijst());
-kaart.on('click',e=>{let b=null,m=26;for(const w of zicht){const q=kaart.latLngToContainerPoint([w.la,w.lo]).distanceTo(e.containerPoint);if(q<m){m=q;b=w}}toon(b)});
+kaart.on('click',e=>{if(!$('kruis').hidden)return;let b=null,m=26;for(const w of zicht){const q=kaart.latLngToContainerPoint([w.la,w.lo]).distanceTo(e.containerPoint);if(q<m){m=q;b=w}}toon(b)});
 const thema=()=>{kleuren();grond.redraw();punten.teken()};
 new MutationObserver(thema).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',thema);
@@ -231,11 +278,11 @@ setInterval(()=>{if(!document.hidden)filter()},60000);
 Promise.all(['base.json','places.json','shops.json','roads.json'].map(load)).then(([b,p,s,r])=>{
   basis={land:b.land.map(x=>x.map(lijn)),water:b.water.map(x=>x.map(lijn)),roads:b.roads.map(lijn)};wegIx=new Set(r);
   plaatsen=p.places;plaatsen.forEach(x=>x.k=norm(x[0]));for(const [van,naar] of [["'s-Hertogenbosch",'Den Bosch'],['Den Haag',"'s-Gravenhage"]]){const x=plaatsen.find(v=>v[0]===van);if(x){const y=[naar,...x.slice(1)];y.k=norm(naar);y.alias=true;plaatsen.splice(plaatsen.indexOf(x)+1,0,y)}}pc4=p.pc4;
-  winkels=s.shops.map((x,i)=>({i,n:x[0],k:x[1],z:x[2],la:x[3],lo:x[4],s:x[5],c:x[6],p:x[7],w:x[8]===''?null:s.weeks[x[8]][1],dt:x[9],o:x[10],pomp:x[11],wis:x[12],fe:x[8]!==''&&Object.keys(s.weeks[x[8]][2]||{}).length?s.weeks[x[8]][2]:null,keten:x[13],eigen:x[14]===2}));
+  basisWinkels=winkels=s.shops.map((x,i)=>({i,n:x[0],k:x[1],z:x[2],la:x[3],lo:x[4],s:x[5],c:x[6],p:x[7],w:x[8]===''?null:s.weeks[x[8]][1],dt:x[9],o:x[10],pomp:x[11],wis:x[12],fe:x[8]!==''&&Object.keys(s.weeks[x[8]][2]||{}).length?s.weeks[x[8]][2]:null,keten:x[13],eigen:x[14]===2}));
   const m=winkels.filter(w=>w.w).length,g=s.made.split('-').reverse().join('-');
   $('dekking').textContent=`${winkels.length.toLocaleString('nl-NL')} verkooppunten in heel Nederland, waarvan ${m.toLocaleString('nl-NL')} met openingstijden. Bijgewerkt op ${g}.`;
   if(!m)$('f-open').hidden=true;
-  telVerborgen();grond.redraw();filter();
+  telVerborgen();grond.redraw();voegSamen();haalGedeeld();
   let o=null;try{o=JSON.parse(localStorage.getItem('cig-plek'))}catch{}
   if(o&&Number.isFinite(o.la)&&Number.isFinite(o.lo)&&o.n)ga(o);
   if(LOC){$('hier').hidden=$('locuitleg').hidden=false;$('hier').onclick=()=>vindMij(true);vindMij(false)}
