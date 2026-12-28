@@ -2,7 +2,7 @@
 gebruik: winkelsites.py wensen.json sites.json (vorige uitkomsten blijven 60 dagen geldig)"""
 import sys,json,re,time,html,datetime as dt,urllib.request,urllib.parse,urllib.robotparser,collections
 from concurrent.futures import ThreadPoolExecutor
-UA='tabak-kaart/1.0'; D=['Mo','Tu','We','Th','Fr','Sa','Su']
+UA='tabak-kaart/1.0'; OVERZICHT={'www.cigo.nl':('/winkels/',r'/winkel/[^/]+')}; D=['Mo','Tu','We','Th','Fr','Sa','Su']
 NL=['ma(?:andag)?','di(?:nsdag)?','wo(?:ensdag)?','do(?:nderdag)?','vr(?:ijdag)?','za(?:terdag)?','zo(?:ndag)?']
 DAG=re.compile(r'(?<![a-z])(?:'+'|'.join(f'({d})' for d in NL)+r')(?![a-z])\.?',re.I)
 TIJD=re.compile(r'(?<!\d)([01]?\d|2[0-4])(?:[.:h]([0-5]\d))?\s*(?:uur|u)?\s*(?:-|–|—|tot(?: en met)?|t/m)\s*([01]?\d|2[0-4])(?:[.:h]([0-5]\d))?(?!\d)',re.I)
@@ -60,7 +60,7 @@ def dagen(t):
             p,q=int(x[1])*60+int(x[2] or 0),int(x[3])*60+int(x[4] or 0)
             if goed(p,q): r.append((p,q))
         if r or re.search(r'gesloten|dicht|closed',s,re.I):
-            for k in range(a,d+1): w[k]=tuple(r[:2])
+            for k in range(a,d+1): w[k]=tuple(r[:2] if len(r)>1 and r[1][0]>=r[0][1] else r[:1])
             last=d
         elif last>=0: klaar()
     klaar(); return W
@@ -85,7 +85,21 @@ def main(wp,sp):
             if e.code in(401,403) or e.code>=500: return [(x,'','robots.txt dicht') for _,x in L]
             rb.allow_all=True
         except Exception: return [(x,'','onbereikbaar') for _,x in L]
+        index=[]
+        if h in OVERZICHT:
+            try:
+                b=urllib.parse.urljoin(L[0][0],OVERZICHT[h][0])
+                if rb.can_fetch(UA,b):
+                    index=sorted({urllib.parse.urljoin(b,html.unescape(y)) for y in re.findall(r'href=["\']([^"\'#]+)',op(b).read(5000000).decode('utf8','replace')) if re.search(OVERZICHT[h][1],y)})[:300]
+                    print(h,'winkelpagina\'s',len(index))
+            except Exception as e: print(h,'overzicht mislukt',type(e).__name__)
+            for v in index:
+                try:
+                    if rb.can_fetch(UA,v): time.sleep(1); cache[v]=op(v).read(3000000).decode('utf8','replace')
+                except Exception: pass
         for u,x in L:
+            z=next((q for q in (lees(cache[v],x['s']) for v in index if v in cache) if q[1]=='ok'),None)
+            if z: r.append((x,*z)); continue
             try:
                 if not rb.can_fetch(UA,u): r.append((x,'','robots.txt')); continue
                 if u not in cache:
