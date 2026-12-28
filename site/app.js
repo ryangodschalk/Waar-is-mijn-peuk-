@@ -1,0 +1,192 @@
+{
+const $=i=>document.getElementById(i), DAG=['maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag','zondag'];
+const SOORT={t:'Tabakszaak',g:'Gemakszaak of boekhandel',f:'Tankstation'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const uur=m=>{m%=1440;return String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const load=async f=>{const r=await fetch('data/'+f);if(!r.ok)throw Error(f);return r.json()};
+
+// ---- tijd: altijd Nederlandse klok, ook als de telefoon anders staat ----
+function nuNL(d=new Date()){
+  const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Amsterdam',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(d).map(x=>[x.type,+x.value]));
+  const day=(new Date(Date.UTC(p.year,p.month-1,p.day)).getUTCDay()+6)%7;
+  return {y:p.year,m:p.month,d:p.day,day,min:p.hour*60+p.minute};
+}
+function feestdag({y,m,d}){
+  const a=y%19,b=y/100|0,c=y%100,h=(19*a+b-(b>>2)-((b-((b+8)/25|0)+1)/3|0)+15)%30,l=(32+2*(b%4)+2*(c>>2)-h-c%4)%7,k=(a+11*h+22*l)/451|0,q=h+l-7*k+114;
+  const pasen=Date.UTC(y,(q/31|0)-1,q%31+1),n=(Date.UTC(y,m-1,d)-pasen)/864e5;
+  const kd=new Date(Date.UTC(y,3,27)).getUTCDay()===0?26:27;
+  return {'1-1':'Nieuwjaarsdag','12-25':'Eerste kerstdag','12-26':'Tweede kerstdag',['4-'+kd]:'Koningsdag','5-5':'Bevrijdingsdag'}[m+'-'+d]||{0:'Eerste paasdag',1:'Tweede paasdag',39:'Hemelvaartsdag',49:'Eerste pinksterdag',50:'Tweede pinksterdag'}[n]||'';
+}
+// status: 1 open, 0 dicht, -1 onbekend
+function status(w,nu){
+  if(!w)return {s:-1,t:'Openingstijden onbekend'};
+  if(w.every(r=>r.length===1&&r[0][0]===0&&r[0][1]>=1440))return {s:1,t:'Dag en nacht open'};
+  const hit=w[nu.day].find(r=>r[0]<=nu.min&&nu.min<r[1]);
+  if(hit){
+    let e=hit[1],d=nu.day,n=0;
+    while(e>=1440&&n++<7){d=(d+1)%7;const v=w[d].find(r=>r[0]===0);if(!v)break;e=v[1]}
+    return {s:1,t:'Open tot '+(e>=1440?'00:00':uur(e))};
+  }
+  for(let i=0;i<8;i++){
+    const d=(nu.day+i)%7,v=w[d].filter(r=>i||r[0]>nu.min).sort((a,b)=>a[0]-b[0])[0];
+    if(v)return {s:0,t:`Dicht, opent ${i===0?'':i===1?'morgen ':DAG[d]+' '}om ${uur(v[0])}`};
+  }
+  return {s:0,t:'Dicht'};
+}
+// ---- gecodeerde lijnen lezen ----
+function dec(s){const o=[];let i=0,x=0,y=0;while(i<s.length){for(let k=0;k<2;k++){let b,h=0,r=0;do{b=s.charCodeAt(i++)-63;r|=(b&31)<<h;h+=5}while(b>=32);r=r&1?~(r>>1):r>>1;k?x+=r:y+=r}o.push(x/1e5,y/1e5)}return o}
+const RAD=Math.PI/180,mx=x=>(x+180)/360,my=y=>(1-Math.asinh(Math.tan(y*RAD))/Math.PI)/2;
+function lijn(s){const p=dec(s),n=p.length,o=new Float64Array(n);let a=9,b=9,c=-9,d=-9;for(let i=0;i<n;i+=2){const x=o[i]=mx(p[i]),y=o[i+1]=my(p[i+1]);if(x<a)a=x;if(x>c)c=x;if(y<b)b=y;if(y>d)d=y}return {p:o,b:[a,b,c,d]}}
+const raakt=(b,v)=>b[0]<v[2]&&b[2]>v[0]&&b[1]<v[3]&&b[3]>v[1];
+
+let ik=null,basis=null,plaatsen=[],pc4=[],winkels=[],zicht=[],gekozen=null,midden=null,nu=nuNL(),wegIx=new Set();
+const bundels=new Map(),bundel=f=>{if(!bundels.has(f))bundels.set(f,load(f).catch(e=>{bundels.delete(f);throw e}));return bundels.get(f)};
+const wegen=new Map(),aan={open:false,t:true,g:true,f:true};
+try{const v=JSON.parse(localStorage.getItem('cig-filters'));if(v)for(const k in aan)if(typeof v[k]==='boolean')aan[k]=v[k]}catch{}
+
+const kaart=L.map('kaart',{center:[52.2,5.3],zoom:8,minZoom:7,maxZoom:18,maxBounds:[[50.2,2.2],[54.1,8.2]],zoomControl:false,attributionControl:false});
+L.control.zoom({position:'topright',zoomInTitle:'Inzoomen',zoomOutTitle:'Uitzoomen'}).addTo(kaart);
+L.control.attribution({prefix:false,position:'bottomright'}).addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://docs.overturemaps.org/attribution/">Overture</a>').addTo(kaart);
+
+let K={};
+function kleuren(){const p=document.createElement('i');document.body.append(p);for(const k of['land','water','road','edge','main','shut','unk','hit','ink','bg','soft']){p.style.color=`var(--${k})`;K[k]=getComputedStyle(p).color}p.remove()}
+kleuren();
+
+function haalWegen(v){ // v in mercator 0..1
+  const lon=x=>x*360-180,lat=y=>Math.atan(Math.sinh(Math.PI*(1-2*y)))/RAD,uit=[];
+  for(let X=Math.floor(lon(v[0])/.25-.15);X<=Math.floor(lon(v[2])/.25+.15);X++)for(let Y=Math.floor(lat(v[3])/.15-.15);Y<=Math.floor(lat(v[1])/.15+.15);Y++){
+    const k=X+'_'+Y;if(!wegIx.has(k))continue;
+    if(!wegen.has(k))wegen.set(k,bundel(`w${X>>1}-${Y>>1}.json`).then(r=>{const g=r[k].map(l=>l.map(lijn));wegen.set(k,g);return g}).catch(()=>{wegen.delete(k);return null}));
+    uit.push(wegen.get(k));
+  }
+  return uit;
+}
+const Grond=L.GridLayer.extend({createTile(c,klaar){
+  const t=document.createElement('canvas'),d=Math.min(2,devicePixelRatio||1);t.width=t.height=256*d;
+  const n=2**c.z,S=256*n,v=[c.x/n,c.y/n,(c.x+1)/n,(c.y+1)/n],g=t.getContext('2d');
+  const teken=lagen=>{
+    g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,256,256);
+    const pad=l=>{const p=l.p;g.moveTo((p[0]-v[0])*S,(p[1]-v[1])*S);for(let i=2;i<p.length;i+=2)g.lineTo((p[i]-v[0])*S,(p[i+1]-v[1])*S)};
+    const vlak=(P,k)=>{g.fillStyle=k;g.beginPath();for(const r of P)if(raakt(r[0].b,v))for(const l of r)pad(l);g.fill('evenodd')};
+    if(!basis)return;
+    vlak(basis.land,K.land);vlak(basis.water,K.water);
+    g.lineCap=g.lineJoin='round';const m=[4/S,4/S],w=[v[0]-m[0],v[1]-m[1],v[2]+m[0],v[3]+m[1]];
+    const streep=(L,k,b)=>{g.strokeStyle=k;g.lineWidth=b;g.beginPath();for(const l of L)if(raakt(l.b,w))pad(l);g.stroke()};
+    const z=c.z,f=2**(z-14);
+    if(lagen){
+      const B=[Math.max(1.4,5*f),Math.max(1,3.6*f),Math.max(.6,2.6*f),Math.max(2,6*f)],o=[2,1,0,3].filter(i=>i!==2||z>=13);
+      if(z>=13)for(const i of o)for(const r of lagen)streep(r[i],K.edge,B[i]+1.4);
+      for(const i of o)for(const r of lagen)streep(r[i],i===3?K.main:z>=13?K.road:K.edge,B[i]);
+    }else streep(basis.roads,K.main,z<9?1:2);
+  };
+  if(c.z<11){teken();setTimeout(klaar,0)}
+  else{const r=haalWegen(v);if(r.every(Array.isArray)){teken(r);setTimeout(klaar,0)}else Promise.all(r).then(a=>{teken(a.filter(Boolean));klaar()})}
+  return t}});
+const grond=new Grond({updateWhenZooming:false,keepBuffer:1}).addTo(kaart);
+
+// punten en plaatsnamen op één canvas boven de kaart
+const Punten=L.Layer.extend({
+  onAdd(m){this.c=L.DomUtil.create('canvas','leaflet-zoom-hide',m.getPane('overlayPane'));this.c.style.pointerEvents='none';m.on('moveend zoomend resize',this.teken,this);this.teken()},
+  teken(){const m=kaart,s=m.getSize(),d=Math.min(2,devicePixelRatio||1),c=this.c,px=80,W=s.x+2*px,H=s.y+2*px;
+    c.width=W*d;c.height=H*d;c.style.width=W+'px';c.style.height=H+'px';L.DomUtil.setPosition(c,m.containerPointToLayerPoint([-px,-px]));
+    const g=c.getContext('2d');g.scale(d,d);const z=m.getZoom(),R=z<9?2:z<11?3:z<13?5:8;
+    const xy=(a,o)=>{const p=m.latLngToContainerPoint([a,o]);return [p.x+px,p.y+px]};
+    // plaatsnamen eerst, zodat de punten erbovenop liggen
+    g.textAlign='center';g.lineJoin='round';g.strokeStyle=K.land;g.fillStyle=K.ink;const bez=[];let n=0;
+    const min=z<8?150000:z<9?90000:z<10?40000:z<11?15000:z<12?4000:0;
+    if(z<16)for(const p of plaatsen){if(p[3]<min||n>70)break;if(p.alias)continue;const [x,y]=xy(p[2],p[1]);if(x<0||y<0||x>W||y>H)continue;
+      const f=p[3]>1e5?15:p[3]>2e4?14:13;g.font=`500 ${f}px "Hanken Grotesk",sans-serif`;const w=g.measureText(p[0]).width/2+6,b=[x-w,y-f-16,x+w,y-6];
+      if(bez.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;bez.push(b);n++;g.lineWidth=4;g.strokeText(p[0],x,y-12);g.fillText(p[0],x,y-12)}
+    const rk={0:K.shut,1:K.hit,'-1':K.unk};
+    for(const s of[0,-1,1]){g.fillStyle=rk[s];g.strokeStyle=K.bg;g.lineWidth=z<11?.8:2;for(const w of zicht)if(w.st.s===s){const [x,y]=xy(w.la,w.lo);if(x<-9||y<-9||x>W+9||y>H+9)continue;g.beginPath();g.arc(x,y,R,0,7);g.fill();g.stroke()}}
+    if(ik){const [x,y]=xy(ik[0],ik[1]);g.fillStyle='#1769d2';g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.arc(x,y,8,0,7);g.fill();g.stroke()}
+    if(gekozen){const [x,y]=xy(gekozen.la,gekozen.lo);g.fillStyle=rk[gekozen.st.s];g.strokeStyle=K.ink;g.lineWidth=4;g.beginPath();g.arc(x,y,12,0,7);g.fill();g.stroke()}
+  }});
+const punten=new Punten().addTo(kaart);
+
+const afstand=(a,b)=>Math.hypot(a[0]-b[0],(a[1]-b[1])*.615)*111.195;
+const km=k=>k<1?Math.max(10,Math.round(k*100)*10)+' m':k.toLocaleString('nl-NL',{maximumFractionDigits:1})+' km';
+function filter(){
+  nu=nuNL();for(const w of winkels){w.st=status(w.w,nu);if(w.pomp===2)w.st.t='Pomp dag en nacht open, winkeltijden onbekend'}
+  zicht=winkels.filter(w=>aan[w.k]&&(!aan.open||w.st.s===1));
+  for(const k in aan)$('f-'+k).setAttribute('aria-pressed',aan[k]);
+  const f=feestdag(nu);$('feest').hidden=!f;$('feest').textContent=f?`Vandaag is het ${f}. Winkels kunnen dicht zijn of andere tijden hebben.`:'';
+  punten.teken();lijst();
+}
+function lijst(){
+  const c=kaart.getCenter(),m=midden||{la:c.lat,lo:c.lng,n:''},b=kaart.getBounds();
+  let r=zicht.filter(w=>b.contains([w.la,w.lo]));const n=r.length;
+  r.forEach(w=>w.d=afstand([w.la,w.lo],[m.la,m.lo]));r.sort((a,b)=>a.d-b.d);r=r.slice(0,60);
+  $('kop').textContent=n?`${n.toLocaleString('nl-NL')} ${n===1?'verkooppunt':'verkooppunten'} op de kaart${midden?`, dichtst bij ${m.n} eerst`:''}`:aan.open?'Niets open met bekende tijden in dit gebied. Zoom uit of zet "Nu open" uit.':'Geen verkooppunten in dit gebied. Zoom uit of zet een filter aan.';
+  $('lijst').innerHTML=r.map(w=>`<button class="rij" data-i="${w.i}"><b>${esc(w.n)}</b><span>${midden?km(w.d):''}</span><span>${esc([w.s,w.c].filter(Boolean).join(', ')||SOORT[w.k])}</span><span></span><span class="st ${w.st.s===1?'open':''}">${w.st.t}</span></button>`).join('');
+}
+function toon(w,vlieg){
+  gekozen=w;$('info').hidden=!w;$('lijst').hidden=$('kop').hidden=$('over').hidden=!!w;punten.teken();if(!w)return;
+  const plek=[w.s,w.c].filter(Boolean).join(', '),zeker=w.k==='t'||w.z===2?'Verkoopt tabak':w.z===1?'Verkoopt meestal tabak':'Verkoopt mogelijk tabak, bel voor de zekerheid';
+  const tijd=w.w?`<table>${w.w.map((r,i)=>`<tr${i===nu.day?' class="nu"':''}><td>${DAG[i]}</td><td>${r.length?r.map(x=>x[0]===0&&x[1]>=1440?'hele dag':uur(x[0])+' – '+uur(x[1])).join('<br>'):'gesloten'}</td></tr>`).join('')}</table>`:'<p>Van deze winkel zijn geen openingstijden bekend.</p>';
+  const tel=String(w.p).split(/[;,]/)[0].replace(/[^+\d]/g,'');
+  $('info').innerHTML=`<button class="knop licht" id="terug">Terug naar de lijst</button><h2>${esc(w.n)}</h2><p>${esc(plek||'Adres onbekend')}</p><p class="${w.st.s===1?'open':''}">${w.st.t}</p><p class="klein">${SOORT[w.k]}. ${zeker}.</p>
+  <a class="knop" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${w.la},${w.lo}">Route in Apple Kaarten</a><a class="knop licht" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([w.n,plek].filter(Boolean).join(', ')||w.la+','+w.lo)}">Google Maps</a>
+  ${tijd}${w.wis?`<p class="klein">Niet elke week gelijk. Volledige opgave: ${esc(w.wis)}</p>`:''}${w.pomp===1&&w.w?'<p class="klein">Dit zijn de tijden van het tankstation. De winkel kan eerder dichtgaan.</p>':''}${tel?`<p>Telefoon: <a href="tel:${tel}" style="color:inherit">${esc(tel)}</a></p>`:''}
+  <p class="klein">${w.w&&w.dt?'Tijden gecontroleerd op '+esc(w.dt)+'. ':''}${w.o?`<a target="_blank" rel="noopener" href="https://www.openstreetmap.org/${{n:'node',w:'way',r:'relation'}[w.o[0]]}/${w.o.slice(1)}">Klopt er iets niet? Pas het aan op OpenStreetMap</a>`:''}</p>`;
+  $('info').scrollTop=0;$('terug').onclick=()=>toon(null);
+  if(vlieg)kaart.setView([w.la,w.lo],Math.max(15,kaart.getZoom()));
+}
+// ---- locatie: kan alleen op een eigen webadres, niet binnen het venster van claude.ai ----
+const LOC='geolocation' in navigator&&window.top===window&&isSecureContext;
+const meld=t=>{$('locmeld').textContent=t;$('locmeld').hidden=!t};
+function vindMij(zelf){
+  meld('Je locatie wordt gezocht…');const ts=gebaar;
+  navigator.geolocation.getCurrentPosition(p=>{
+    const {latitude:a,longitude:b}=p.coords;ik=[a,b];
+    if(a<50.7||a>53.6||b<3.3||b>7.3){meld('Je bent buiten Nederland. Zoek op een plaats of postcode.');return}
+    meld('');if(!zelf&&gebaar!==ts){punten.teken();return} // de bezoeker zoekt al zelf iets
+    ga({n:'jou',la:a,lo:b,z:14,gps:true});
+  },e=>meld(e.code===1?'Locatie staat uit voor deze site. Zet die aan bij de instellingen van je browser, of zoek op plaats of postcode.':'Je locatie is nu niet te vinden. Probeer het opnieuw of zoek op plaats of postcode.'),{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
+}
+let gebaar=0;for(const e of['pointerdown','keydown'])document.addEventListener(e,()=>gebaar++,true);
+// ---- zoeken ----
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^'s[- ]/,'').replace(/['’-]/g,' ').trim();
+let opties=[],keus=0;
+function zoekOp(q){
+  const p=q.match(/^\s*(\d{4})/);if(p)return pc4.filter(x=>x[0]===p[1]).map(x=>({n:'postcode '+x[0],lo:x[1],la:x[2],z:14}));
+  if(/^\s*\d/.test(q))return [];const s=norm(q);if(s.length<2)return [];
+  const r=plaatsen.filter(x=>x.k.includes(s)).sort((a,b)=>(b.k===s)-(a.k===s)||b.k.startsWith(s)-a.k.startsWith(s)||b[3]-a[3]);
+  return r.slice(0,6).map(x=>({n:x[0],lo:x[1],la:x[2],z:x[3]>1e5?13:14}));
+}
+function sug(){keus=0;opties=zoekOp($('q').value);$('wis').hidden=!$('q').value;
+  $('sug').innerHTML=opties.length?opties.map((o,i)=>`<li><button type="button" data-i="${i}" class="${i?'':'on'}">${esc(o.n)}</button></li>`).join(''):$('q').value.trim().length>3?'<li style="padding:10px">Niet gevonden. Probeer een plaats of de vier cijfers van je postcode.</li>':'';$('sug').hidden=!$('sug').innerHTML}
+function ga(o){if(!o)return;midden=o;toon(null);$('q').value=o.gps?'':o.n.replace('postcode ','');$('wis').hidden=!!o.gps;$('sug').hidden=true;$('q').blur();
+  const v=kaart.getCenter(),z=kaart.getZoom();kaart.setView([o.la,o.lo],o.z,{animate:false});if(kaart.getCenter().equals(v)&&z===o.z)lijst();
+  if(!o.gps)try{localStorage.setItem('cig-plek',JSON.stringify(o))}catch{}}
+$('q').oninput=sug;$('q').onfocus=()=>{$('q').select();if($('q').value)sug()};
+$('q').onkeydown=e=>{if(e.key==='Escape')$('sug').hidden=true;const d={ArrowDown:1,ArrowUp:-1}[e.key];if(d&&opties.length){e.preventDefault();keus=(keus+d+opties.length)%opties.length;document.querySelectorAll('#sug button').forEach((b,i)=>b.classList.toggle('on',i===keus))}};
+$('zoek').onsubmit=e=>{e.preventDefault();if(!opties.length)sug();ga(opties[keus])};
+$('sug').onclick=e=>{const b=e.target.closest('button');if(b)ga(opties[b.dataset.i])};
+$('wis').onclick=()=>{$('q').value='';midden=null;$('wis').hidden=$('sug').hidden=true;try{localStorage.removeItem('cig-plek')}catch{}lijst();$('q').focus()};
+document.addEventListener('pointerdown',e=>{if(!$('zoek').contains(e.target))$('sug').hidden=true});
+for(const k in aan)$('f-'+k).onclick=()=>{aan[k]=!aan[k];try{localStorage.setItem('cig-filters',JSON.stringify(aan))}catch{}toon(null);filter()};
+$('lijst').onclick=e=>{const b=e.target.closest('.rij');if(b)toon(winkels[b.dataset.i],true)};
+kaart.on('moveend',()=>lijst());
+kaart.on('click',e=>{let b=null,m=26;for(const w of zicht){const q=kaart.latLngToContainerPoint([w.la,w.lo]).distanceTo(e.containerPoint);if(q<m){m=q;b=w}}toon(b)});
+const thema=()=>{kleuren();grond.redraw();punten.teken()};
+new MutationObserver(thema).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',thema);
+new ResizeObserver(()=>kaart.invalidateSize()).observe($('kaart'));
+setInterval(()=>{if(!document.hidden)filter()},60000);
+
+Promise.all(['base.json','places.json','shops.json','roads.json'].map(load)).then(([b,p,s,r])=>{
+  basis={land:b.land.map(x=>x.map(lijn)),water:b.water.map(x=>x.map(lijn)),roads:b.roads.map(lijn)};wegIx=new Set(r);
+  plaatsen=p.places;plaatsen.forEach(x=>x.k=norm(x[0]));for(const [van,naar] of [["'s-Hertogenbosch",'Den Bosch'],['Den Haag',"'s-Gravenhage"]]){const x=plaatsen.find(v=>v[0]===van);if(x){const y=[naar,...x.slice(1)];y.k=norm(naar);y.alias=true;plaatsen.splice(plaatsen.indexOf(x)+1,0,y)}}pc4=p.pc4;
+  winkels=s.shops.map((x,i)=>({i,n:x[0],k:x[1],z:x[2],la:x[3],lo:x[4],s:x[5],c:x[6],p:x[7],w:x[8]===''?null:s.weeks[x[8]][1],dt:x[9],o:x[10],pomp:x[11],wis:x[12]}));
+  const m=winkels.filter(w=>w.w).length,g=s.made.split('-').reverse().join('-');
+  $('dekking').textContent=`${winkels.length.toLocaleString('nl-NL')} verkooppunten in heel Nederland, waarvan ${m.toLocaleString('nl-NL')} met openingstijden. Bijgewerkt op ${g}.`;
+  if(!m)$('f-open').hidden=true;
+  grond.redraw();filter();
+  let o=null;try{o=JSON.parse(localStorage.getItem('cig-plek'))}catch{}
+  if(o&&Number.isFinite(o.la)&&Number.isFinite(o.lo)&&o.n)ga(o);
+  if(LOC){$('hier').hidden=$('locuitleg').hidden=false;$('hier').onclick=()=>vindMij(true);vindMij(false)}
+  document.fonts?.ready.then(()=>punten.teken());
+}).catch(()=>{$('kop').textContent='De gegevens konden niet worden geladen. Ververs de pagina.'});
+if(typeof window!=='undefined')window.__t={status,feestdag,nuNL};
+}

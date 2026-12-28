@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8">
+<title>Sigaretten in de buurt</title>
+<meta name="claude:search" content="Kaart van Nederland met winkels en tankstations die sigaretten en tabak verkopen, met openingstijden. Je zoekt op plaats of postcode, filtert op nu open en soort winkel, en opent de route. Volledig scherm met kaart en lijst, ook wel tabakszaken-zoeker, store locator of verkooppuntenkaart.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1912);--ink:light-dark(#1d1a12,#f3efe2);--soft:light-dark(#645d4a,#b3ab94);--line:light-dark(#dedacd,#3a3628);--pack:light-dark(#4a412a,#3a331f);--hit:light-dark(#d43d0c,#ff7a45);--fill:light-dark(#f1eee4,#2a271c);
+--land:light-dark(#f4f1e8,#24211a);--water:light-dark(#bcd3dc,#10181c);--road:light-dark(#ffffff,#3d392d);--edge:light-dark(#d5cfbd,#3d392d);--main:light-dark(#cdbf95,#6b6042);--shut:light-dark(#8b8470,#8d866f);--unk:light-dark(#4a412a,#d6cba6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Hanken Grotesk",system-ui,sans-serif;display:grid;grid-template:auto minmax(0,1fr)/minmax(340px,420px) minmax(0,1fr);overflow:hidden}
+header{grid-column:1/-1;background:var(--pack);color:#fff;padding:10px 16px 12px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+h1{font-size:20px;line-height:1.1;margin:0;font-weight:700}
+form{flex:1 1 260px;position:relative;max-width:560px}
+input{width:100%;height:44px;border:0;border-radius:6px;padding:0 44px 0 14px;font:inherit;background:#fff;color:#1d1a12}
+input::placeholder{color:#6d6654}
+#wis{position:absolute;right:0;top:0;width:44px;height:44px;border:0;background:none;color:#1d1a12;font-size:22px;cursor:pointer}
+#sug{position:absolute;z-index:1200;top:48px;left:0;right:0;margin:0;padding:4px;list-style:none;background:var(--bg);color:var(--ink);border-radius:6px;box-shadow:0 8px 28px #0006}
+#sug button{width:100%;min-height:44px;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:6px 10px;border-radius:4px;cursor:pointer}
+#sug button:hover,#sug button.on{background:var(--fill)}
+#chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:0 1 auto}
+#chips button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #ffffff80;background:none;color:#fff;font:500 15px/1 inherit;font-family:inherit;cursor:pointer}
+#chips button[aria-pressed=true]{background:#fff;color:#1d1a12;border-color:#fff}
+:focus-visible{outline:3px solid var(--hit);outline-offset:1px}
+#kaart{grid-area:2/2;background:var(--water);z-index:0;height:100%}
+aside{grid-area:2/1;display:flex;flex-direction:column;border-right:1px solid var(--line);overflow:hidden}
+#kop{padding:12px 16px 8px;color:var(--soft);font-size:15px;margin:0}
+#feest,#locmeld{margin:0 16px 8px;padding:8px 12px;background:var(--fill);border-radius:6px;font-size:14px}
+#lijst{overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch}
+.rij{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;padding:11px 16px;cursor:pointer}
+.rij:hover{background:var(--fill)}
+.rij b{font-weight:700}.rij span{font-size:14px;color:var(--soft)}.rij .st{grid-column:1/-1;font-size:15px}
+.open{color:var(--hit)!important;font-weight:700}
+#info{padding:14px 16px calc(20px + env(safe-area-inset-bottom));overflow-y:auto;flex:1}
+#info h2{font-size:24px;line-height:1.15;margin:8px 0 2px}
+#info p{margin:4px 0}#info table{border-collapse:collapse;width:100%;margin:12px 0}
+#info td{padding:5px 0;border-bottom:1px solid var(--line);vertical-align:top}#info td+td{text-align:right;font-variant-numeric:tabular-nums}
+#info tr.nu td{font-weight:700}
+.knop{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;margin:6px 8px 6px 0;border-radius:6px;background:var(--pack);color:#fff;text-decoration:none;border:0;font:500 16px/1 inherit;font-family:inherit;cursor:pointer}
+.knop.licht{background:var(--fill);color:var(--ink)}
+.klein{font-size:14px;color:var(--soft)}
+#over{border-top:1px solid var(--line);padding:0 16px;font-size:14px;color:var(--soft);max-height:50%;overflow-y:auto;flex:none}
+#over summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--ink)}#over p{margin:0 0 10px}#over a,.klein a{color:inherit}
+.leaflet-container{font:inherit;background:var(--water)}
+.leaflet-bar a{width:44px!important;height:44px!important;line-height:44px!important;background:var(--bg);color:var(--ink);border-color:var(--line)}
+.leaflet-control-attribution{background:light-dark(#ffffffcc,#1b1912cc)!important;color:var(--soft);font-size:11px}.leaflet-control-attribution a{color:inherit}
+[hidden]{display:none!important}
+@media(max-width:719px){body{grid-template:auto minmax(0,46fr) minmax(0,54fr)/minmax(0,1fr)}#kaart{grid-area:2/1}aside{grid-area:3/1;border:0}header{padding:8px 12px 10px}h1{flex:1 0 100%;font-size:18px}#chips{flex:1 0 100%}form{max-width:none}}
+</style></head><body>
+<header><h1>Sigaretten in de buurt</h1>
+<form id="zoek" role="search"><input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Plaats of postcode" aria-label="Zoek op plaats of postcode"><button id="wis" type="button" aria-label="Wissen" hidden>×</button><ul id="sug" hidden></ul></form>
+<div id="chips" role="group" aria-label="Filters"><button id="hier" hidden>Mijn locatie</button><button id="f-open" aria-pressed="false">Nu open</button><button id="f-t" aria-pressed="true">Tabakszaak</button><button id="f-g" aria-pressed="true">Gemakszaak</button><button id="f-f" aria-pressed="true">Tankstation</button></div></header>
+<div id="kaart" aria-label="Kaart met verkooppunten"></div>
+<aside><p id="kop" aria-live="polite">Verkooppunten laden…</p><p id="feest" hidden></p><p id="locmeld" role="status" hidden></p><div id="lijst"></div><div id="info" hidden></div>
+<details id="over"><summary>Over deze gegevens</summary><p id="dekking"></p><p>Er is geen openbare lijst van alle tabaksverkopers. Tabakszaken verkopen vrijwel zeker sigaretten. Bij gemakszaken en tankstations is dat meestal zo, maar niet per winkel bevestigd. Supermarkten staan er niet in: die mogen sinds 1 juli 2024 geen tabak meer verkopen. Onbemande pompen zijn weggelaten.</p><p id="locuitleg" hidden>Je locatie blijft op je telefoon en wordt niet opgeslagen of verstuurd.</p><p>Verkoop alleen vanaf 18 jaar.</p><p>Bronnen: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bijdragers</a> (ODbL) en <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a>.</p></details></aside>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="app.js"></script></body></html>

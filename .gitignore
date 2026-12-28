@@ -1,0 +1,2 @@
+pipeline/osm-*.json
+__pycache__/
