@@ -90,11 +90,28 @@ def main(wp,sp):
                 if not rb.can_fetch(UA,u): r.append((x,'','robots.txt')); continue
                 if u not in cache:
                     time.sleep(1); q=op(u); cache[u]=q.read(3000000).decode(q.headers.get_content_charset() or 'utf8','replace')
-                r.append((x,*lees(cache[u],x['s'])))
+                a=lees(cache[u],x['s'])
+                if a[1]!='ok':
+                    # adres of tijden staan vaak op de contactpagina: hooguit vier links op dezelfde site volgen
+                    alt=[]
+                    for y,z in re.findall(r'<a\b[^>]*href=["\']([^"\'#]+)[^>]*>(.*?)</a>',cache[u],re.S|re.I):
+                        v=urllib.parse.urljoin(u,html.unescape(y)).split('#')[0]
+                        if urllib.parse.urlsplit(v).netloc.lower().removeprefix('www.')==h.removeprefix('www.') and re.search(r'contact|openingstijd|winkel|vestiging|over-ons',v+' '+tekst(z),re.I) and v not in alt and v!=u and not re.search(r'winkelwagen|winkelmand|\.(pdf|jpg|png)$',v): alt.append(v)
+                    alt.sort(key=lambda v:not re.search('contact|openingstijd',v,re.I)); samen=cache[u]
+                    for v in alt[:4]:
+                        if not rb.can_fetch(UA,v): continue
+                        if v not in cache:
+                            time.sleep(1); q=op(v); cache[v]=q.read(3000000).decode(q.headers.get_content_charset() or 'utf8','replace')
+                        b=lees(cache[v],x['s'])
+                        if b[1]!='ok' and len(L)==1: b=lees(samen+cache[v],x['s']) # adres en tijden op twee pagina's
+                        if b[1]=='ok': a=b; break
+                        if b[1]=='meerdere roosters': a=b
+                r.append((x,*a))
             except Exception: r.append((x,'','onbereikbaar'))
         return r
     with ThreadPoolExecutor(12) as ex:
         for l in ex.map(host,H.items()):
+            if len(l)>2: print(urllib.parse.urlsplit(l[0][0]['w']).netloc,dict(collections.Counter(z for *_,z in l)))
             for x,h,z in l:
                 C[z]+=1
                 if h: S[x['k']]={'h':h,'op':nu}
