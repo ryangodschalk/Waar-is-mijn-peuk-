@@ -126,9 +126,9 @@ function toon(w,vlieg){
   const tijd=w.w?`<table>${w.w.map((r,i)=>`<tr${i===nu.day?' class="nu"':''}><td>${DAG[i]}</td><td>${r.length?r.map(x=>x[0]===0&&x[1]>=1440?'hele dag':uur(x[0])+' – '+uur(x[1])).join('<br>'):'gesloten'}</td></tr>`).join('')}</table>`:'<p>Van deze winkel zijn geen openingstijden bekend.</p>';
   const tel=String(w.p).split(/[;,]/)[0].replace(/[^+\d]/g,'');
   $('info').innerHTML=`<button class="knop licht" id="terug">Terug naar de lijst</button><h2>${esc(w.n)}</h2><p>${esc(plek||'Adres onbekend')}</p><p class="${w.st.s===1?'open':''}">${w.st.t}</p><p class="klein">${SOORT[w.k]}. ${zeker}.</p>
-  <a class="knop" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${w.la},${w.lo}">Route in Apple Kaarten</a><a class="knop licht" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([w.n,plek].filter(Boolean).join(', ')||w.la+','+w.lo)}">Google Maps</a>
+  <a class="knop" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${w.la},${w.lo}">Route in Apple Kaarten</a><a class="knop licht" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([w.n,plek].filter(Boolean).join(', ')||w.la+','+w.lo)}">${w.w?'Google Maps':'Tijden op Google Maps'}</a>
   ${tijd}${w.wis?`<p class="klein">Niet elke week gelijk. Volledige opgave: ${esc(w.wis)}</p>`:''}${w.pomp===1&&w.w?'<p class="klein">Dit zijn de tijden van het tankstation. De winkel kan eerder dichtgaan.</p>':''}${tel?`<p>Telefoon: <a href="tel:${tel}" style="color:inherit">${esc(tel)}</a></p>`:''}
-  <p class="klein">${w.w&&w.dt?'Tijden gecontroleerd op '+esc(w.dt)+'. ':''}${w.o?`<a target="_blank" rel="noopener" href="https://www.openstreetmap.org/${{n:'node',w:'way',r:'relation'}[w.o[0]]}/${w.o.slice(1)}">Klopt er iets niet? Pas het aan op OpenStreetMap</a>`:''}</p>`;
+  <p class="klein">${w.keten?(String(w.keten).startsWith('https://')?`<a target="_blank" rel="noopener" href="${esc(w.keten)}">${w.eigen?'Tijden van de site van de winkel':'Tijden van de winkelketen zelf'}</a>. `:'Tijden van de winkelketen zelf. '):''}${w.w&&w.dt?'Tijden gecontroleerd op '+esc(w.dt)+'. ':''}${w.o?`<a target="_blank" rel="noopener" href="https://www.openstreetmap.org/${{n:'node',w:'way',r:'relation'}[w.o[0]]}/${w.o.slice(1)}">Klopt er iets niet? Pas het aan op OpenStreetMap</a>`:''}</p>`;
   $('info').scrollTop=0;$('terug').onclick=()=>toon(null);
   if(vlieg)kaart.setView([w.la,w.lo],Math.max(15,kaart.getZoom()));
 }
@@ -178,7 +178,7 @@ setInterval(()=>{if(!document.hidden)filter()},60000);
 Promise.all(['base.json','places.json','shops.json','roads.json'].map(load)).then(([b,p,s,r])=>{
   basis={land:b.land.map(x=>x.map(lijn)),water:b.water.map(x=>x.map(lijn)),roads:b.roads.map(lijn)};wegIx=new Set(r);
   plaatsen=p.places;plaatsen.forEach(x=>x.k=norm(x[0]));for(const [van,naar] of [["'s-Hertogenbosch",'Den Bosch'],['Den Haag',"'s-Gravenhage"]]){const x=plaatsen.find(v=>v[0]===van);if(x){const y=[naar,...x.slice(1)];y.k=norm(naar);y.alias=true;plaatsen.splice(plaatsen.indexOf(x)+1,0,y)}}pc4=p.pc4;
-  winkels=s.shops.map((x,i)=>({i,n:x[0],k:x[1],z:x[2],la:x[3],lo:x[4],s:x[5],c:x[6],p:x[7],w:x[8]===''?null:s.weeks[x[8]][1],dt:x[9],o:x[10],pomp:x[11],wis:x[12]}));
+  winkels=s.shops.map((x,i)=>({i,n:x[0],k:x[1],z:x[2],la:x[3],lo:x[4],s:x[5],c:x[6],p:x[7],w:x[8]===''?null:s.weeks[x[8]][1],dt:x[9],o:x[10],pomp:x[11],wis:x[12],keten:x[13],eigen:x[14]===2}));
   const m=winkels.filter(w=>w.w).length,g=s.made.split('-').reverse().join('-');
   $('dekking').textContent=`${winkels.length.toLocaleString('nl-NL')} verkooppunten in heel Nederland, waarvan ${m.toLocaleString('nl-NL')} met openingstijden. Bijgewerkt op ${g}.`;
   if(!m)$('f-open').hidden=true;

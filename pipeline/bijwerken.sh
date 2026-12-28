@@ -15,8 +15,12 @@ if [ $ok = 0 ]; then # reserve: dagelijkse uitsnede van Geofabrik (ruim 1 GB)
   osmium export "$T/f.pbf" -f geojsonseq -x print_record_separator=false -u type_id -o "$T/f.jsonl"
   python3 "$A/pipeline/geofabrik.py" "$T/f.jsonl" "$T/osm.json"; ok=1
 fi
+python3 "$A/pipeline/ketens.py" "$T/ketens.json"
 wait $P; [ $ok = 1 ]
-python3 "$A/pipeline/shops.py" "$T/places.parquet" "$T/shops.json" "$T/osm.json"
+S="$A/pipeline/sites.json"; [ -f "$S" ] || echo '{}' > "$S"
+python3 "$A/pipeline/shops.py" "$T/places.parquet" "$T/shops.json" "$T/osm.json" "$T/ketens.json" "$S" "$T/wensen.json"
+timeout 1200 python3 "$A/pipeline/winkelsites.py" "$T/wensen.json" "$S" || echo "winkelsites niet bijgewerkt"
+python3 "$A/pipeline/shops.py" "$T/places.parquet" "$T/shops.json" "$T/osm.json" "$T/ketens.json" "$S"
 python3 - "$T/shops.json" "$A/site/data/shops.json" <<'P'
 import json,sys
 n,o=(json.load(open(f)) for f in sys.argv[1:]); m=lambda d:(len(d['shops']),sum(s[8]!='' for s in d['shops']))
